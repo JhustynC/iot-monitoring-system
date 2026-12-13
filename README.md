@@ -1,6 +1,18 @@
-# IoT Monitoring System - Sistema de Monitoreo IoT Distribuido
+# Monitor IoT en tiempo real
 
-Sistema distribuido de monitoreo IoT que simula sensores de temperatura, procesa datos mediante Kafka, y visualiza información en tiempo real a través de un dashboard web interactivo.
+Sensores simulados en Python publican lecturas de temperatura en Kafka. Un agregador en TypeScript consume los mensajes y los retransmite por Socket.IO a un panel React, donde puedes seguir las mediciones mientras llegan.
+
+**Python · Kafka · Node.js · React · Socket.IO · Docker Compose**
+
+## Prueba rápida
+
+Con Docker y Docker Compose, clona el repositorio y ejecuta desde su raíz:
+
+```bash
+docker compose up --build
+```
+
+Abre el [panel de sensores](http://localhost:5173). Cuando comiencen a emitir los sensores, podrás observar las lecturas y su evolución. La [interfaz local de Kafka](http://localhost:8080) permite explorar el tema `sensor-data`. [Detalle de Docker](INSTRUCCIONES_DOCKER.md).
 
 ## Tabla de Contenidos
 
@@ -37,62 +49,15 @@ El sistema simula sensores de temperatura que envían datos periódicamente a Ka
 
 ## Arquitectura
 
+```mermaid
+flowchart LR
+    Sensor["Sensores simulados · Python"] -->|"Publican lecturas JSON"| Kafka["Kafka · sensor-data"]
+    Kafka -->|"Entrega eventos"| API["Agregador · Node.js"]
+    API -->|"Socket.IO · sensor-update"| Web["Panel · React"]
+    API -. "Consulta get_status · JSON-RPC" .-> Sensor
 ```
-┌───────────────────────────────────────────────────────────┐
-│                    SENSOR NODE (Python)                   │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐                 │
-│  │ Thread 1 │  │ Thread 2 │  │ Thread 3 │                 │
-│  │sensor_0  │  │sensor_1  │  │sensor_2  │                 │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘                 │
-│       │             │             │                       │
-│       └─────────────┴─────────────┘                       │
-│                    │                                      │
-│              (Publica mensajes)                           │
-│                    │                                      │
-│         ┌────────▼──────────┐                             │
-│         │  JSON-RPC Server  │                             │
-│         │   (Puerto 5000)   │                             │
-│         └───────────────────┘                             │
-└────────────────────┬──────────────────────────────────────┘
-                     │
-                     │ (Mensajes JSON)
-                     │ Topic: "sensor-data"
-                     │
-         ┌───────────▼───────────┐
-         │   KAFKA BROKER        │
-         │  (Puerto 9092/9094)   │
-         │  ┌─────────────────┐  │
-         │  │  Topic:         │  │
-         │  │  sensor-data    │  │
-         │  └─────────────────┘  │
-         └───────────┬───────────┘
-                     │
-                     │ (Consume mensajes)
-                     │
-         ┌───────────▼───────────┐
-         │ AGGREGATOR SERVICE    │
-         │   (Node.js/TypeScript)│
-         │  ┌──────────────────┐ │
-         │  │ Kafka Consumer   │ │
-         │  │ Socket.IO Server │ │
-         │  │ Express API      │ │
-         │  └──────────────────┘ │
-         │   (Puerto 3000)       │
-         └───────────┬───────────┘
-                     │
-                     │ (WebSocket)
-                     │ Eventos: "sensor-update"
-                     │
-         ┌───────────▼────────────┐
-         │   DASHBOARD (React)    │
-         │   ┌─────────────────┐  │
-         │   │ Socket.IO Client│  │
-         │   │ Recharts        │  │
-         │   │ React Hooks     │  │
-         │   └─────────────────┘  │
-         │   (Puerto 5173)        │
-         └────────────────────────┘
-```
+
+Kafka transporta las lecturas. El agregador consulta el estado de los sensores por JSON-RPC y publica las actualizaciones del panel mediante Socket.IO.
 
 ---
 
